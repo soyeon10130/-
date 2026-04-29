@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>교통비 정산 시스템</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --navy: #0f2744;
+  --navy2: #1a3a5c;
+  --blue: #1d6fb8;
+  --blue-lt: #e8f2fc;
+  --teal: #0d9488;
+  --teal-lt: #f0fdfa;
+  --amber: #b45309;
+  --amber-lt: #fffbeb;
+  --red: #dc2626;
+  --red-lt: #fef2f2;
+  --green: #15803d;
+  --green-lt: #f0fdf4;
+  --purple: #7c3aed;
+  --purple-lt: #f5f3ff;
+  --gray: #6b7280;
+  --border: #e5e7eb;
+  --bg: #f3f5f8;
+  --white: #fff;
+  --text: #111827;
+  --text2: #6b7280;
+  --r: 10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Malgun Gothic','맑은 고딕',-apple-system,sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+
+/* ── HEADER ── */
+.hdr { background: linear-gradient(135deg, var(--navy) 0%, #1e4d80 100%); color: #fff; padding: 18px 32px; display: flex; align-items: center; gap: 16px; }
+.hdr-icon { font-size: 28px; }
+.hdr h1 { font-size: 19px; font-weight: 800; letter-spacing: -0.3px; }
+.hdr p { font-size: 12px; opacity: 0.65; margin-top: 3px; }
+
+.main { max-width: 1320px; margin: 0 auto; padding: 24px 20px; }
+
+/* ── RULE BOX ── */
+.rule-box { background: var(--navy); color: #fff; border-radius: var(--r); padding: 16px 20px; margin-bottom: 20px; display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; }
+.rule-item h4 { font-size: 11px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.rule-item p { font-size: 13px; line-height: 1.6; }
+.rule-item strong { color: #60b4f7; }
+
+/* ── UPLOAD GRID ── */
+.upload-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 18px; }
+.upload-card { background: var(--white); border: 2px dashed var(--border); border-radius: var(--r); padding: 22px 18px; text-align: center; cursor: pointer; transition: all 0.18s; position: relative; }
+.upload-card:hover { border-color: var(--blue); background: var(--blue-lt); }
+.upload-card.loaded { border-style: solid; border-color: var(--teal); background: var(--teal-lt); }
+.upload-card input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.upload-card .uc-icon { font-size: 28px; margin-bottom: 8px; }
+.upload-card h3 { font-size: 14px; font-weight: 700; color: var(--navy2); margin-bottom: 4px; }
+.upload-card p { font-size: 12px; color: var(--text2); }
+.upload-card .uc-ok { font-size: 12px; color: var(--teal); font-weight: 700; margin-top: 6px; display: none; }
+.upload-card.loaded .uc-ok { display: block; }
+.upload-card .uc-fname { font-size: 11px; color: var(--teal); margin-top: 3px; display: none; word-break: break-all; }
+.upload-card.loaded .uc-fname { display: block; }
+
+/* ── MONTH FILTER ── */
+.ctrl-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+.ctrl-bar label { font-size: 13px; font-weight: 700; color: var(--navy2); }
+.ctrl-bar select, .ctrl-bar input[type=text] { padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; font-family: inherit; }
+.ctrl-bar select:focus, .ctrl-bar input:focus { outline: none; border-color: var(--blue); }
+
+/* ── BUTTONS ── */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 7px; font-size: 13.5px; font-weight: 700; cursor: pointer; border: none; transition: all 0.15s; font-family: inherit; }
+.btn-calc { background: var(--blue); color: #fff; font-size: 15px; padding: 11px 28px; }
+.btn-calc:hover { background: #1558a0; }
+.btn-xl { background: var(--green); color: #fff; }
+.btn-xl:hover { background: #166534; }
+.btn-reset { background: transparent; color: var(--gray); border: 1px solid var(--border); }
+.btn-reset:hover { background: var(--bg); }
+
+/* ── SUMMARY CARDS ── */
+.sum-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; margin-bottom: 22px; }
+.sum-card { background: var(--white); border: 1px solid var(--border); border-radius: var(--r); padding: 16px 18px; }
+.sum-card .lbl { font-size: 11px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 8px; }
+.sum-card .val { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+.sum-card .sub { font-size: 11px; color: var(--text2); margin-top: 3px; }
+.sc-blue .val { color: var(--blue); }
+.sc-teal .val { color: var(--teal); }
+.sc-amber .val { color: var(--amber); }
+.sc-purple .val { color: var(--purple); }
+.sc-green .val { color: var(--green); }
+
+/* ── TABS ── */
+.tab-bar { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 18px; gap: 0; }
+.tab-btn { padding: 10px 20px; font-size: 13.5px; font-weight: 700; cursor: pointer; border-bottom: 2.5px solid transparent; margin-bottom: -2px; color: var(--text2); background: none; border-top: none; border-left: none; border-right: none; transition: all 0.15s; font-family: inherit; }
+.tab-btn.on { color: var(--blue); border-bottom-color: var(--blue); }
+.tab-btn:hover:not(.on) { color: var(--text); }
+.tab-pane { display: none; }
+.tab-pane.on { display: block; }
+
+/* ── TABLES ── */
+.tbl-wrap { background: var(--white); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead tr { background: var(--navy); color: #fff; }
+thead th { padding: 11px 12px; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; }
+thead th.r { text-align: right; }
+tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--blue-lt); }
+td { padding: 9px 12px; white-space: nowrap; }
+td.nm { font-weight: 700; }
+td.r { text-align: right; }
+td.amt { text-align: right; font-weight: 700; color: var(--green); }
+tfoot tr { background: #f0fdf4; font-weight: 800; font-size: 13.5px; }
+tfoot td { border-top: 2px solid var(--green) !important; color: var(--green); padding: 10px 12px; }
+
+/* ── BADGES ── */
+.b { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.b-red { background: var(--red-lt); color: var(--red); }
+.b-amber { background: var(--amber-lt); color: var(--amber); }
+.b-green { background: var(--green-lt); color: var(--green); }
+.b-teal { background: var(--teal-lt); color: var(--teal); }
+.b-blue { background: var(--blue-lt); color: var(--blue); }
+.b-purple { background: var(--purple-lt); color: var(--purple); }
+.b-gray { background: #f3f4f6; color: var(--gray); }
+
+/* ── WARN BOX ── */
+.warn-box { background: var(--amber-lt); border: 1px solid #fde68a; border-radius: var(--r); padding: 14px 18px; margin-bottom: 16px; }
+.warn-box h4 { color: var(--amber); font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.warn-box ul { list-style: none; }
+.warn-box li { font-size: 12.5px; color: #78350f; padding: 3px 0; border-bottom: 1px solid #fde68a; }
+.warn-box li:last-child { border-bottom: none; }
+
+/* ── SEARCH ── */
+.srch { display: flex; gap: 10px; margin-bottom: 12px; }
+.srch input { padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; width: 240px; font-family: inherit; }
+.srch input:focus { outline: none; border-color: var(--blue); }
+
+.empty { text-align: center; padding: 40px; color: var(--text2); }
+.results { display: none; }
+.results.show { display: block; }
+
+footer { text-align: center; padding: 20px; font-size: 11px; color: var(--text2); border-top: 1px solid var(--border); margin-top: 36px; background: var(--white); }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-icon">✈️</div>
+  <div>
+    <h1>교통비 정산 시스템</h1>
+    <p>FltReport × 카카오T × 기타택시 × 자가차량 신청서 통합 자동 정산</p>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- 정산 기준 안내 -->
+  <div class="rule-box" style="grid-template-columns:repeat(4,1fr)">
+    <div class="rule-item">
+      <h4>📋 기본 교통비</h4>
+      <p>레그(편도)당 <strong>6,000원</strong><br>자가차량 이용 시 해당일 대신 <strong>20,000원/건</strong></p>
+    </div>
+    <div class="rule-item">
+      <h4>🚕 조조/야간 카카오T</h4>
+      <p>쇼업 23:30~06:30 또는 Ramp-in 23:00~05:45<br>대상편: <strong>YP132·YP622·YP104</strong><br>실비 지급, 최대 <strong>70,000원</strong></p>
+    </div>
+    <div class="rule-item">
+      <h4>🚖 기타 택시 (누락분)</h4>
+      <p>카카오T 외 택시 이용내역<br>동일 컬럼 형식 엑셀 첨부<br>공항 체크·7만원 한도 <strong>동일 적용</strong></p>
+    </div>
+    <div class="rule-item">
+      <h4>✏️ 처리 규칙</h4>
+      <p>취소·음수 금액 자동 제거<br>7만원 초과 시 <strong>7만원으로 조정</strong><br>공항 미해당 건 제외 처리</p>
+    </div>
+  </div>
+
+  <!-- 파일 업로드 -->
+  <div class="upload-grid" style="grid-template-columns:repeat(4,1fr)">
+    <div class="upload-card" id="card-flt">
+      <input type="file" id="f-flt" accept=".xlsx,.xls" onchange="loadFile('flt',this)">
+      <div class="uc-icon">📋</div>
+      <h3>① 비행 스케줄 (FltReport)</h3>
+      <p>운항편명·STD·ATA·승무원 포함</p>
+      <div class="uc-ok">✅ 로드 완료</div>
+      <div class="uc-fname" id="fn-flt"></div>
+    </div>
+    <div class="upload-card" id="card-kakao">
+      <input type="file" id="f-kakao" accept=".xlsx,.xls" onchange="loadFile('kakao',this)">
+      <div class="uc-icon">🚕</div>
+      <h3>② 카카오T 이용내역</h3>
+      <p>직원명·결제금액·탑승/도착위치 포함</p>
+      <div class="uc-ok">✅ 로드 완료</div>
+      <div class="uc-fname" id="fn-kakao"></div>
+    </div>
+    <div class="upload-card" id="card-car">
+      <input type="file" id="f-car" accept=".xlsx,.xls" onchange="loadFile('car',this)">
+      <div class="uc-icon">🚗</div>
+      <h3>③ 자가차량 신청서</h3>
+      <p>성명·비행편명·날짜 포함 구글폼 결과</p>
+      <div class="uc-ok">✅ 로드 완료</div>
+      <div class="uc-fname" id="fn-car"></div>
+    </div>
+    <div class="upload-card" id="card-taxi">
+      <input type="file" id="f-taxi" accept=".xlsx,.xls" onchange="loadFile('taxi',this)">
+      <div class="uc-icon">🚖</div>
+      <h3>④ 기타 택시 이용내역</h3>
+      <p>카카오T 외 택시 (카카오T와 동일 컬럼 형식)</p>
+      <div class="uc-ok">✅ 로드 완료</div>
+      <div class="uc-fname" id="fn-taxi"></div>
+    </div>
+  </div>
+
+  <!-- 컨트롤 바 -->
+  <div class="ctrl-bar">
+    <label>📅 정산 월 선택:</label>
+    <select id="sel-month">
+      <option value="">-- 월 선택 --</option>
+      <option value="Jan26">2026년 1월</option>
+      <option value="Feb26">2026년 2월</option>
+      <option value="Mar26">2026년 3월</option>
+      <option value="Apr26">2026년 4월</option>
+      <option value="May26">2026년 5월</option>
+      <option value="Jun26">2026년 6월</option>
+    </select>
+    <button class="btn btn-calc" onclick="calculate()">⚡ 정산 계산</button>
+    <button class="btn btn-xl" onclick="exportXlsx()">📥 엑셀 다운로드</button>
+    <button class="btn btn-reset" onclick="resetAll()">🔄 초기화</button>
+  </div>
+
+  <!-- 결과 영역 -->
+  <div class="results" id="results">
+
+    <div class="sum-grid">
+      <div class="sum-card sc-blue">
+        <div class="lbl">정산 인원</div>
+        <div class="val" id="s-people">0</div>
+        <div class="sub">명</div>
+      </div>
+      <div class="sum-card sc-teal">
+        <div class="lbl">기본 교통비</div>
+        <div class="val" id="s-base">0</div>
+        <div class="sub">원 (레그/자차)</div>
+      </div>
+      <div class="sum-card sc-amber">
+        <div class="lbl">카카오T+기타택시</div>
+        <div class="val" id="s-kakao">0</div>
+        <div class="sub">원</div>
+      </div>
+      <div class="sum-card sc-purple">
+        <div class="lbl">카카오T 적용 건</div>
+        <div class="val" id="s-kakao-cnt">0</div>
+        <div class="sub">건</div>
+      </div>
+      <div class="sum-card sc-green">
+        <div class="lbl">최종 합계</div>
+        <div class="val" id="s-total">0</div>
+        <div class="sub">원</div>
+      </div>
+    </div>
+
+    <div id="warn-area"></div>
+
+    <div class="tab-bar">
+      <button class="tab-btn on" onclick="tab('t1',this)">👤 개인별 정산 요약</button>
+      <button class="tab-btn" onclick="tab('t2',this)">🚕 카카오T 상세</button>
+      <button class="tab-btn" onclick="tab('t3',this)">📋 비행 스케줄 상세</button>
+      <button class="tab-btn" onclick="tab('t4',this)">🚗 자가차량 상세</button>
+      <button class="tab-btn" onclick="tab('t5',this)">🚖 기타택시 상세</button>
+    </div>
+
+    <!-- 탭1: 요약 -->
+    <div id="t1" class="tab-pane on">
+      <div class="srch"><input id="s1" placeholder="직원명 검색..." oninput="search('tb1',this.value)"></div>
+      <div class="tbl-wrap">
+        <table id="tb1">
+          <thead><tr>
+            <th>직원명</th>
+            <th class="r">총 레그</th>
+            <th class="r">일반레그</th>
+            <th class="r">조조/야간레그</th>
+            <th class="r">자차 건수</th>
+            <th class="r">기본교통비</th>
+            <th class="r">카카오T</th>
+            <th class="r">최종 교통비</th>
+            <th>비고</th>
+          </tr></thead>
+          <tbody id="tb1-body"></tbody>
+          <tfoot><tr id="tb1-foot"></tr></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- 탭2: 카카오T -->
+    <div id="t2" class="tab-pane">
+      <div class="srch"><input id="s2" placeholder="직원명 검색..." oninput="search('tb2',this.value)"></div>
+      <div class="tbl-wrap">
+        <table id="tb2">
+          <thead><tr>
+            <th>직원명</th>
+            <th>탑승일시</th>
+            <th>탑승위치 (요약)</th>
+            <th>도착위치 (요약)</th>
+            <th class="r">결제금액</th>
+            <th class="r">적용금액</th>
+            <th>상태</th>
+          </tr></thead>
+          <tbody id="tb2-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 탭3: 비행 스케줄 -->
+    <div id="t3" class="tab-pane">
+      <div class="srch"><input id="s3" placeholder="직원명 검색..." oninput="search('tb3',this.value)"></div>
+      <div class="tbl-wrap">
+        <table id="tb3">
+          <thead><tr>
+            <th>직원명</th>
+            <th>날짜</th>
+            <th>편명</th>
+            <th>From</th>
+            <th>To</th>
+            <th>STD</th>
+            <th>쇼업 시간</th>
+            <th>ATA(Ramp-in)</th>
+            <th>구분</th>
+            <th class="r">교통비</th>
+            <th>자차 여부</th>
+          </tr></thead>
+          <tbody id="tb3-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 탭4: 자가차량 -->
+    <div id="t4" class="tab-pane">
+      <div class="srch"><input id="s4" placeholder="직원명 검색..." oninput="search('tb4',this.value)"></div>
+      <div class="tbl-wrap">
+        <table id="tb4">
+          <thead><tr>
+            <th>성명</th>
+            <th>사번</th>
+            <th>비행편명</th>
+            <th>이용 날짜</th>
+            <th class="r">자차지원금</th>
+          </tr></thead>
+          <tbody id="tb4-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 탭5: 기타 택시 -->
+    <div id="t5" class="tab-pane">
+      <div class="srch"><input id="s5" placeholder="직원명 검색..." oninput="search('tb5',this.value)"></div>
+      <div class="tbl-wrap">
+        <table id="tb5">
+          <thead><tr>
+            <th>직원명</th>
+            <th>탑승일시</th>
+            <th>탑승위치 (요약)</th>
+            <th>도착위치 (요약)</th>
+            <th class="r">결제금액</th>
+            <th class="r">적용금액</th>
+            <th>상태</th>
+          </tr></thead>
+          <tbody id="tb5-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+</div>
+
+<footer>교통비 정산 시스템 v2.1 &nbsp;|&nbsp; 쇼업: STD-100분 &nbsp;|&nbsp; 조조/야간: 쇼업 23:30~06:30 또는 ATA 23:00~05:45 &nbsp;|&nbsp; 자차 20,000원/건 (해당 레그 기본 교통비 대체) &nbsp;|&nbsp; 기타택시 7만원 한도</footer>
+
+<script>
+const DATA = { flt: null, kakao: null, car: null, taxi: null };
+let RESULT = null;
+
+/* ── FILE LOADING ── */
+function loadFile(key, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    DATA[key] = XLSX.utils.sheet_to_json(ws, { raw: false, defval: '' });
+    document.getElementById('card-' + key).classList.add('loaded');
+    document.getElementById('fn-' + key).textContent = file.name;
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ── HELPERS ── */
+const fmt = n => Math.round(n).toLocaleString('ko-KR');
+const parseT = s => {
+  if (!s) return null;
+  const m = String(s).match(/(\d{1,2}):(\d{2})/);
+  return m ? parseInt(m[1]) * 60 + parseInt(m[2]) : null;
+};
+const inRange = (min, lo, hi) => {
+  if (lo <= hi) return min >= lo && min <= hi;
+  return min >= lo || min <= hi; /* wraps midnight */
+};
+
+function isICN(addr) {
+  const s = String(addr || '');
+  return s.includes('인천국제공항') || s.includes('인천광역시 중구 운서');
+}
+
+/* ── SHOWUP / RAMP-IN CRITERIA ── */
+// Showup = STD - 100min; eligible if showup ∈ 23:30~06:30 (wraps midnight)
+// Ramp-in = ATA;        eligible if ATA    ∈ 23:00~05:45 (wraps midnight)
+function isEarlyLate(stdStr, ataStr) {
+  const stdMin = parseT(stdStr);
+  if (stdMin !== null) {
+    const showup = (stdMin - 100 + 1440) % 1440;
+    const lo1 = 23 * 60 + 30, hi1 = 6 * 60 + 30;
+    if (inRange(showup, lo1, hi1)) return true;
+  }
+  const ataMin = parseT(ataStr);
+  if (ataMin !== null) {
+    const lo2 = 23 * 60, hi2 = 5 * 60 + 45;
+    if (inRange(ataMin, lo2, hi2)) return true;
+  }
+  return false;
+}
+
+/* ── PARSE PRIVATE CAR SHEET ── */
+function parseCarSheet(rows) {
+  // Each row = one person; multiple flight+date pairs per person
+  // Columns: 성명, 사번(P000000), plus pairs of [비행편명 N, 날짜 N]
+  const result = []; // { name, empId, flight, date }
+  if (!rows || rows.length === 0) return result;
+  const headers = Object.keys(rows[0]);
+  // Find all pairs: col containing '비행편명' and adjacent col with '날짜'
+  const pairs = [];
+  for (let i = 0; i < headers.length - 1; i++) {
+    if (headers[i].includes('비행편명')) {
+      pairs.push([headers[i], headers[i + 1]]);
+    }
+  }
+  rows.forEach(row => {
+    const nameRaw = row['성명'] || '';
+    const name = nameRaw.toString().trim();
+    const empId = (row['사번(P000000)'] || '').toString().trim();
+    if (!name) return;
+    pairs.forEach(([fc, dc]) => {
+      const fval = (row[fc] || '').toString().trim();
+      const dval = row[dc];
+      if (!fval || fval.includes('비행편명') || fval === '') return;
+      // Parse date: might be serial or string
+      let dateStr = '';
+      if (dval) {
+        const d = new Date(dval);
+        if (!isNaN(d.getTime())) {
+          dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        } else {
+          dateStr = dval.toString().trim();
+        }
+      }
+      result.push({ name, empId, flight: fval, date: dateStr });
+    });
+  });
+  return result;
+}
+
+/* ── PARSE FLT MONTH ── */
+function parseFltMonth(rows, monthKey) {
+  const legs = []; // { name, date, flight, from, to, std, ata, earlyLate }
+  if (!rows) return legs;
+  rows.forEach(row => {
+    const dateStr = (row['Date'] || '').toString().trim();
+    if (!dateStr.includes(monthKey.slice(0,3))) return; // e.g. 'Mar'
+    const crew = (row['운항 Crew'] || '').toString().trim();
+    if (!crew) return;
+    const names = crew.split(/\s+/).filter(Boolean);
+    const std = (row['STD'] || '').toString().trim();
+    const ata = (row['ATA'] || '').toString().trim();
+    const el = isEarlyLate(std, ata);
+    names.forEach(name => {
+      legs.push({ name: name.trim(), date: dateStr, flight: (row['Flight'] || '').toString(), from: row['From'] || '', to: row['To'] || '', std, ata, earlyLate: el });
+    });
+  });
+  return legs;
+}
+
+/* ── PARSE TAXI-LIKE SHEET (카카오T / 기타택시 공통) ── */
+// Handles: Excel serial dates, negative/zero amounts (cancel), grouping by name+ts
+function parseTaxiSheet(rows, label, warnings) {
+  const MAX_TAXI = 70000;
+  const included = [], excluded = [];
+  if (!rows || rows.length === 0) return { included, excluded };
+
+  // Group by name + timestamp (same ride = multiple charge rows)
+  const rideMap = {};
+  rows.forEach(row => {
+    const name = (row['직원명'] || '').toString().trim();
+    const item = (row['항목'] || '').toString().trim();
+    if (!name || !item) return; // junk/summary rows
+
+    // Parse amount — handle comma-formatted strings
+    const amtRaw = parseFloat((row['결제금액'] || '0').toString().replace(/,/g, '')) || 0;
+    if (amtRaw <= 0) return; // cancel / negative / zero
+
+    // Parse timestamp — may be Excel serial number or date string
+    let ts = (row['탑승일시'] || '').toString().trim();
+    if (/^\d{5}(\.\d+)?$/.test(ts)) {
+      // Excel serial → JS date
+      const d = new Date(Math.round((parseFloat(ts) - 25569) * 86400 * 1000));
+      ts = d.getFullYear() + '-' +
+           String(d.getMonth()+1).padStart(2,'0') + '-' +
+           String(d.getDate()).padStart(2,'0') + ' ' +
+           String(d.getHours()).padStart(2,'0') + ':' +
+           String(d.getMinutes()).padStart(2,'0') + ':' +
+           String(d.getSeconds()).padStart(2,'0');
+    }
+
+    const boarding = (row['탑승위치'] || '').toString().trim();
+    const arrival  = (row['도착위치']  || '').toString().trim();
+    const key = name + '|||' + ts;
+    if (!rideMap[key]) rideMap[key] = { name, ts, boarding, arrival, amount: 0 };
+    rideMap[key].amount += amtRaw;
+  });
+
+  Object.values(rideMap).forEach(ride => {
+    const boardOk = isICN(ride.boarding);
+    const arrOk   = isICN(ride.arrival);
+    if (!boardOk && !arrOk) {
+      excluded.push({ ...ride, reason: '공항 위치 미확인', source: label });
+      warnings.push(`[${label} 제외] ${ride.name} - ${ride.ts.split(' ')[0]}: 인천공항 아닌 구간 → 제외`);
+    } else {
+      const orig    = ride.amount;
+      const applied = Math.min(orig, MAX_TAXI);
+      const capped  = orig > MAX_TAXI;
+      if (capped) warnings.push(`[한도 조정·${label}] ${ride.name} - ${ride.ts.split(' ')[0]}: ${fmt(orig)}원 → 70,000원 적용`);
+      included.push({ ...ride, applied, capped, orig, source: label });
+    }
+  });
+  return { included, excluded };
+}
+function calculate() {
+  const monthKey = document.getElementById('sel-month').value;
+  if (!monthKey) { alert('정산 월을 선택해주세요.'); return; }
+  if (!DATA.flt && !DATA.kakao && !DATA.car && !DATA.taxi) { alert('파일을 최소 1개 이상 업로드해주세요.'); return; }
+
+  const warnings = [];
+  const BASE = 6000;
+  const CAR_AMT = 20000;
+
+  /* ── 1. 비행 레그 파싱 ── */
+  const legs = parseFltMonth(DATA.flt, monthKey);
+
+  /* ── 2. 자차 파싱 ── */
+  const carEntries = parseCarSheet(DATA.car);
+  const carMap = {};
+  carEntries.forEach(e => {
+    if (!carMap[e.name]) carMap[e.name] = [];
+    carMap[e.name].push(e);
+  });
+
+  /* ── 3. 카카오T + 기타택시 파싱 ── */
+  const kakaoResult = parseTaxiSheet(DATA.kakao, '카카오T', warnings);
+  const taxiResult  = parseTaxiSheet(DATA.taxi,  '기타택시', warnings);
+
+  // Merge: all included rides (both sources)
+  const allTaxiRides    = [...kakaoResult.included, ...taxiResult.included];
+  const allTaxiExcluded = [...kakaoResult.excluded, ...taxiResult.excluded];
+
+  // Per-person taxi totals (카카오T + 기타택시 합산)
+  const taxiByPerson = {};
+  allTaxiRides.forEach(r => {
+    taxiByPerson[r.name] = (taxiByPerson[r.name] || 0) + r.applied;
+  });
+
+  /* ── 4. 레그별 교통비 계산 ── */
+  // For each leg, check if person has a matching car entry
+  // Car matching: same name + date matches
+  const legDetails = []; // detailed rows for tab3
+  const personMap = {}; // name → { normalLegs, earlyLateLegs, basePay, carCount, carPay, legs[] }
+
+  const matchCarEntry = (name, legDate) => {
+    const entries = carMap[name] || [];
+    // legDate format: '01Mar26' → convert to check against car dates like '2026-03-01'
+    // Parse leg date
+    const months = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+    const m = legDate.match(/(\d{2})(\w{3})(\d{2})/);
+    if (!m) return null;
+    const day = parseInt(m[1]), mon = months[m[2]], yr = 2000 + parseInt(m[3]);
+    const legDateStr = `${yr}-${String(mon).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    for (const e of entries) {
+      if (e.date === legDateStr) return e;
+    }
+    return null;
+  };
+
+  legs.forEach(leg => {
+    const { name, date, flight, from, to, std, ata, earlyLate } = leg;
+    const carMatch = matchCarEntry(name, date);
+    const isCarUsed = !!carMatch;
+    const legPay = isCarUsed ? CAR_AMT : BASE;
+
+    if (!personMap[name]) personMap[name] = { normalLegs: 0, earlyLateLegs: 0, basePay: 0, carCount: 0, carPay: 0, totalLegs: 0 };
+    const pm = personMap[name];
+    pm.totalLegs++;
+    if (earlyLate) pm.earlyLateLegs++;
+    else pm.normalLegs++;
+    if (isCarUsed) { pm.carCount++; pm.carPay += CAR_AMT; pm.basePay += 0; }
+    else { pm.basePay += BASE; }
+
+    legDetails.push({ name, date, flight, from, to, std, ata, earlyLate, isCarUsed, legPay, carFlight: carMatch?.flight || '' });
+  });
+
+  // Also include car people not in FltReport (edge case - shouldn't happen but handle)
+  carEntries.forEach(e => {
+    if (!personMap[e.name]) {
+      personMap[e.name] = { normalLegs: 0, earlyLateLegs: 0, basePay: 0, carCount: 0, carPay: 0, totalLegs: 0 };
+    }
+  });
+
+  /* ── 5. Build summary ── */
+  const allNames = new Set([...Object.keys(personMap), ...Object.keys(taxiByPerson)]);
+  const summary = [];
+  allNames.forEach(name => {
+    const pm = personMap[name] || { normalLegs: 0, earlyLateLegs: 0, basePay: 0, carCount: 0, carPay: 0, totalLegs: 0 };
+    const kakaoAmt = taxiByPerson[name] || 0;
+    const totalBase = pm.basePay + pm.carPay;
+    const grandTotal = totalBase + kakaoAmt;
+    summary.push({ name, ...pm, kakaoAmt, totalBase, grandTotal });
+  });
+  summary.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+
+  // Sort leg details
+  legDetails.sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.date.localeCompare(b.date));
+
+  RESULT = {
+    summary, warnings, monthKey,
+    kakaoRides: [...kakaoResult.included, ...kakaoResult.excluded.map(r=>({...r,excluded:true,applied:0,capped:false}))],
+    otherTaxiRides: [...taxiResult.included, ...taxiResult.excluded.map(r=>({...r,excluded:true,applied:0,capped:false}))],
+    legDetails, carEntries
+  };
+  renderResults(RESULT);
+  document.getElementById('results').classList.add('show');
+}
+
+/* ── RENDER ── */
+function renderResults(r) {
+  const { summary, kakaoRides, otherTaxiRides, legDetails, carEntries, warnings } = r;
+
+  // summary cards
+  document.getElementById('s-people').textContent = summary.length;
+  const totalBase  = summary.reduce((s, p) => s + p.totalBase, 0);
+  const totalKakao = summary.reduce((s, p) => s + p.kakaoAmt, 0);
+  const totalAll   = summary.reduce((s, p) => s + p.grandTotal, 0);
+  const taxiCount  = [...kakaoRides, ...otherTaxiRides].filter(r => !r.excluded).length;
+  document.getElementById('s-base').textContent = fmt(totalBase);
+  document.getElementById('s-kakao').textContent = fmt(totalKakao);
+  document.getElementById('s-kakao-cnt').textContent = taxiCount;
+  document.getElementById('s-total').textContent = fmt(totalAll);
+
+  // warnings
+  const wa = document.getElementById('warn-area');
+  wa.innerHTML = warnings.length ? `<div class="warn-box"><h4>⚠️ 처리 주의사항 (${warnings.length}건)</h4><ul>${warnings.map(w=>`<li>${w}</li>`).join('')}</ul></div>` : '';
+
+  // Tab1: summary
+  document.getElementById('tb1-body').innerHTML = summary.map(p => `
+    <tr data-s="${p.name}">
+      <td class="nm">${p.name}</td>
+      <td class="r">${p.totalLegs}</td>
+      <td class="r">${p.normalLegs}</td>
+      <td class="r">${p.earlyLateLegs}</td>
+      <td class="r">${p.carCount > 0 ? p.carCount + '건' : '-'}</td>
+      <td class="r">${fmt(p.totalBase)}원</td>
+      <td class="r">${p.kakaoAmt > 0 ? fmt(p.kakaoAmt) + '원' : '-'}</td>
+      <td class="amt">${fmt(p.grandTotal)}원</td>
+      <td>${p.carCount > 0 ? '<span class="b b-purple">자차포함</span>' : ''}${p.kakaoAmt > 0 ? ' <span class="b b-amber">택시포함</span>' : ''}</td>
+    </tr>`).join('');
+  const fTotal = summary.reduce((s,p)=>s+p.grandTotal,0);
+  document.getElementById('tb1-foot').innerHTML = `
+    <td>합계 (${summary.length}명)</td>
+    <td class="r">${summary.reduce((s,p)=>s+p.totalLegs,0)}</td>
+    <td class="r">${summary.reduce((s,p)=>s+p.normalLegs,0)}</td>
+    <td class="r">${summary.reduce((s,p)=>s+p.earlyLateLegs,0)}</td>
+    <td class="r">${summary.reduce((s,p)=>s+p.carCount,0)}건</td>
+    <td class="r">${fmt(summary.reduce((s,p)=>s+p.totalBase,0))}원</td>
+    <td class="r">${fmt(summary.reduce((s,p)=>s+p.kakaoAmt,0))}원</td>
+    <td class="amt">${fmt(fTotal)}원</td>
+    <td></td>`;
+
+  // Tab3: leg details
+  document.getElementById('tb3-body').innerHTML = legDetails.map(l => {
+    const typeBadge = l.earlyLate ? '<span class="b b-amber">조조/야간</span>' : '<span class="b b-gray">일반</span>';
+    const carBadge = l.isCarUsed ? '<span class="b b-purple">자차</span>' : '';
+    return `<tr data-s="${l.name}">
+      <td class="nm">${l.name}</td>
+      <td>${l.date}</td>
+      <td>${l.flight}</td>
+      <td>${l.from}</td>
+      <td>${l.to}</td>
+      <td>${l.std}</td>
+      <td>${showupStr(l.std)}</td>
+      <td>${l.ata}</td>
+      <td>${typeBadge}</td>
+      <td class="r">${fmt(l.legPay)}원</td>
+      <td>${carBadge}</td>
+    </tr>`;
+  }).join('');
+
+  // Tab4: car entries
+  document.getElementById('tb4-body').innerHTML = carEntries.length === 0
+    ? `<tr><td colspan="5" class="empty">자가차량 신청서 없음</td></tr>`
+    : carEntries.map(e => `<tr data-s="${e.name}">
+        <td class="nm">${e.name}</td>
+        <td>${e.empId}</td>
+        <td>${e.flight}</td>
+        <td>${e.date}</td>
+        <td class="amt">20,000원</td>
+      </tr>`).join('');
+
+  // Tab5: other taxi rides
+  const renderTaxiRows = (rides, tbodyId) => {
+    const sh = s => s.length > 28 ? s.slice(0,28)+'…' : s;
+    document.getElementById(tbodyId).innerHTML = rides.length === 0
+      ? `<tr><td colspan="7" class="empty">해당 내역 없음</td></tr>`
+      : rides.map(r => {
+          const badge = r.excluded ? '<span class="b b-red">제외</span>' : r.capped ? '<span class="b b-amber">한도조정</span>' : '<span class="b b-green">정상</span>';
+          return `<tr data-s="${r.name}">
+            <td class="nm">${r.name}</td>
+            <td>${r.ts}</td>
+            <td title="${r.boarding}">${sh(r.boarding)}</td>
+            <td title="${r.arrival}">${sh(r.arrival)}</td>
+            <td class="r">${fmt(r.orig || r.amount)}원</td>
+            <td class="r">${r.excluded ? '-' : fmt(r.applied)+'원'}</td>
+            <td>${badge}</td>
+          </tr>`;
+        }).join('');
+  };
+  renderTaxiRows(kakaoRides, 'tb2-body');
+  renderTaxiRows(otherTaxiRides, 'tb5-body');
+}
+
+function showupStr(stdStr) {
+  const m = parseT(stdStr);
+  if (m === null) return '-';
+  const s = (m - 100 + 1440) % 1440;
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+
+/* ── TABS / SEARCH ── */
+function tab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  btn.classList.add('on');
+}
+function search(tbId, q) {
+  const lo = q.toLowerCase();
+  document.querySelectorAll(`#${tbId} tbody tr`).forEach(tr => {
+    tr.style.display = (tr.dataset.s || '').toLowerCase().includes(lo) ? '' : 'none';
+  });
+}
+
+/* ── EXPORT ── */
+function exportXlsx() {
+  if (!RESULT) { alert('먼저 정산 계산을 실행해주세요.'); return; }
+  const { summary, kakaoRides, otherTaxiRides, legDetails, carEntries, monthKey } = RESULT;
+  const wb = XLSX.utils.book_new();
+
+  // Sheet1: 요약
+  const s1 = [['직원명','총레그','일반레그','조조/야간레그','자차건수','기본교통비','택시비(카카오T+기타)','최종교통비'],
+    ...summary.map(p=>[p.name,p.totalLegs,p.normalLegs,p.earlyLateLegs,p.carCount,p.totalBase,p.kakaoAmt,p.grandTotal]),
+    ['합계','','','',summary.reduce((s,p)=>s+p.carCount,0),summary.reduce((s,p)=>s+p.totalBase,0),summary.reduce((s,p)=>s+p.kakaoAmt,0),summary.reduce((s,p)=>s+p.grandTotal,0)]
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), '개인별 정산 요약');
+
+  // Sheet2: 카카오T
+  const makeTaxiSheet = rides => [
+    ['직원명','탑승일시','탑승위치','도착위치','결제금액','적용금액','상태'],
+    ...rides.map(r=>[r.name,r.ts,r.boarding,r.arrival,r.orig||r.amount,r.excluded?0:r.applied,r.excluded?'제외':r.capped?'한도조정':'정상'])
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(makeTaxiSheet(kakaoRides)), '카카오T 상세');
+
+  // Sheet3: 기타택시
+  if (otherTaxiRides.length > 0) {
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(makeTaxiSheet(otherTaxiRides)), '기타택시 상세');
+  }
+
+  // Sheet4: 레그상세
+  const s4 = [['직원명','날짜','편명','출발','도착','STD','쇼업시간','ATA','구분','교통비','자차여부'],
+    ...legDetails.map(l=>[l.name,l.date,l.flight,l.from,l.to,l.std,showupStr(l.std),l.ata,l.earlyLate?'조조/야간':'일반',l.legPay,l.isCarUsed?'자차':''])
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s4), '비행스케줄 상세');
+
+  // Sheet5: 자차
+  if (carEntries.length) {
+    const s5 = [['성명','사번','비행편명','날짜','자차지원금'],
+      ...carEntries.map(e=>[e.name,e.empId,e.flight,e.date,20000])
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s5), '자가차량 상세');
+  }
+
+  XLSX.writeFile(wb, `교통비정산_${monthKey}_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+/* ── RESET ── */
+function resetAll() {
+  if (!confirm('모든 데이터를 초기화하시겠습니까?')) return;
+  DATA.flt = DATA.kakao = DATA.car = DATA.taxi = null; RESULT = null;
+  ['flt','kakao','car','taxi'].forEach(k => {
+    document.getElementById('f-'+k).value = '';
+    document.getElementById('card-'+k).classList.remove('loaded');
+    document.getElementById('fn-'+k).textContent = '';
+  });
+  document.getElementById('results').classList.remove('show');
+}
+</script>
+</body>
+</html>
